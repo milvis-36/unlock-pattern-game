@@ -104,8 +104,9 @@ export const PatternLock: React.FC<PatternLockProps> = ({
 
   const panResponder = useRef(
     PanResponder.create({
-      onStartShouldSetPanResponder: () => !isShowingPattern,
-      onMoveShouldSetPanResponder: () => !isShowingPattern,
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: () => true,
+      onPanResponderTerminationRequest: () => false,
 
       onPanResponderGrant: (evt) => {
         if (isShowingPattern) return;
@@ -113,27 +114,30 @@ export const PatternLock: React.FC<PatternLockProps> = ({
         const { locationX, locationY } = evt.nativeEvent;
         const dot = getDotAtPosition(locationX, locationY);
 
-        if (dot && !selectedDots.includes(dot.id)) {
+        if (dot) {
           setIsDrawing(true);
           setSelectedDots([dot.id]);
-          setCurrentPosition({ x: dot.x, y: dot.y });
+          setCurrentPosition({ x: locationX, y: locationY });
           animateDot(dot.id);
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
         }
       },
 
       onPanResponderMove: (evt) => {
-        if (isShowingPattern || !isDrawing) return;
+        if (isShowingPattern) return;
 
         const { locationX, locationY } = evt.nativeEvent;
-        setCurrentPosition({ x: locationX, y: locationY });
 
-        const dot = getDotAtPosition(locationX, locationY);
+        if (isDrawing) {
+          setCurrentPosition({ x: locationX, y: locationY });
 
-        if (dot && !selectedDots.includes(dot.id)) {
-          setSelectedDots(prev => [...prev, dot.id]);
-          animateDot(dot.id);
-          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          const dot = getDotAtPosition(locationX, locationY);
+
+          if (dot && !selectedDots.includes(dot.id)) {
+            setSelectedDots(prev => [...prev, dot.id]);
+            animateDot(dot.id);
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          }
         }
       },
 
@@ -148,6 +152,12 @@ export const PatternLock: React.FC<PatternLockProps> = ({
         } else {
           setSelectedDots([]);
         }
+      },
+
+      onPanResponderTerminate: () => {
+        setIsDrawing(false);
+        setCurrentPosition(null);
+        setSelectedDots([]);
       },
     })
   ).current;
@@ -271,16 +281,19 @@ const styles = StyleSheet.create({
     width: PATTERN_SIZE,
     height: PATTERN_SIZE,
     position: 'relative',
+    backgroundColor: 'transparent',
   },
   svg: {
     position: 'absolute',
     top: 0,
     left: 0,
+    pointerEvents: 'none',
   },
   dotsContainer: {
     width: PATTERN_SIZE,
     height: PATTERN_SIZE,
     position: 'relative',
+    pointerEvents: 'none',
   },
   dotWrapper: {
     position: 'absolute',
